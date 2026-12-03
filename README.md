@@ -1,5 +1,11 @@
 # img2crx
 
+**▶ 바로 사용하기: https://scj7565.github.io/img2crx/**
+
+![img2crx로 만든 테마를 Edge에 적용한 화면. 탭부터 새 탭까지 은하수 사진이 이어진다.](assets/screenshot.jpg)
+
+<sub>예시 사진: akbarnemati, [Pixabay](https://pixabay.com/ko/photos/%EC%B2%9C%EB%AC%B8%ED%95%99-%EC%B2%9C%EC%B2%B4-%EC%82%AC%EC%A7%84-%EC%9D%80%ED%95%98%EC%88%98-%EB%B3%84-10412513/)</sub>
+
 이미지 한 장으로 탭, 주소창, 북마크바, 새 탭 배경이 이어지는 크롬/Edge 테마를 만드는 웹 페이지입니다.
 설치할 것이 없고, 이미지는 브라우저 안에서만 처리됩니다.
 
