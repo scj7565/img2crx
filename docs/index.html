@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>img2crx - 이미지로 브라우저 테마 만들기</title>
+<style>
+  :root {
+    --bg: #1b1b1b; --card: #242424; --line: #3d3d3d; --text: #e6e6e6; --muted: #a0a0a0;
+    --strong: #e6e6e6; --warn: #e0b060; --accent: #63bfa9;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    font-family: "Malgun Gothic", system-ui, sans-serif; line-height: 1.6;
+    color: var(--text); background: var(--bg);
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 24px; border-bottom: 1px solid var(--line); border-top: 3px solid var(--accent);
+  }
+  .brand { font-weight: 700; font-size: 17px; }
+  .brand b { color: var(--accent); }
+  main {
+    flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 16px 20px 80px;
+  }
+  .untested { margin: 20px 0 0; font-size: 13px; color: var(--warn); text-align: center; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  button {
+    padding: 6px 16px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card); font-size: 14px;
+  }
+  button:hover { background: #2e2e2e; border-color: #666; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #0f1a17; font-weight: 700; }
+  .primary:hover { background: #78cdb9; border-color: #78cdb9; }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; color: var(--muted); text-decoration: underline; margin-top: 18px; }
+  .link:hover { background: none; color: var(--text); }
+
+  .stage { width: min(520px, 100%); text-align: center; }
+  .stage h1 { font-size: 24px; margin: 0 0 8px; }
+  .stage h1::after {
+    content: ""; display: block; width: 36px; height: 3px; margin: 10px auto 6px; background: var(--accent);
+  }
+  .stage p { margin: 0; color: var(--muted); word-break: keep-all; }
+  .stage .hint { margin-top: 16px; min-height: 26px; color: var(--warn); }
+
+  .status { font-size: 13px; }
+  .status::before {
+    content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px;
+    border-radius: 50%; background: var(--accent); vertical-align: 1px;
+  }
+  .status.fallback { color: var(--warn) !important; }
+  .status.fallback::before { background: var(--warn); }
+
+  #drop {
+    display: block; margin-top: 12px; padding: 60px 24px; cursor: pointer;
+    background: var(--card); border: 1px dashed #5a5a5a; border-radius: 10px;
+  }
+  #drop:hover, #drop.over, #drop:focus-within { border-color: var(--accent); background: #232a28; }
+  #drop strong { display: block; font-size: 18px; margin-bottom: 4px; }
+  #drop span { color: var(--muted); font-size: 13px; }
+  #file { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .option { display: inline-block; margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .stage #loadError { margin-top: 12px; color: var(--warn); min-height: 26px; }
+
+  dialog {
+    width: min(960px, 94vw); max-height: 94vh; padding: 0; overflow: auto; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  }
+  dialog::backdrop { background: #000b; }
+  #help, #editor.done { width: min(540px, 94vw); }
+  .dialog-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px;
+  }
+  .dialog-head h2 { margin: 0; font-size: 15px; }
+  .dialog-body { padding: 0 16px 16px; word-break: keep-all; }
+  .dialog-body h3 { font-size: 14px; margin: 18px 0 4px; }
+  .frame { display: flex; justify-content: center; background: #111; }
+  #preview { display: block; max-width: 100%; max-height: 58vh; cursor: grab; touch-action: none; }
+  #preview:active { cursor: grabbing; }
+  .caption { margin: 8px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  input[type=range], input[type=checkbox] { accent-color: var(--accent); }
+  input[type=text] {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; width: 190px;
+  }
+  .actions { display: flex; gap: 8px; margin-left: auto; }
+  #message { margin: 8px 0 0; min-height: 22px; font-size: 14px; color: var(--warn); text-align: right; }
+
+  ol.steps { padding-left: 20px; margin: 10px 0; }
+  ol.steps li { margin: 6px 0; }
+  ol.steps li::marker { color: var(--accent); font-weight: 700; }
+  code { background: var(--bg); padding: 1px 6px; user-select: all; }
+  .note { font-size: 14px; color: var(--muted); }
+  .done-title { font-weight: 700; font-size: 17px; margin: 0; color: var(--accent); }
+
+  @media (max-height: 700px) {
+    #preview { max-height: 48vh; }
+    .dialog-head { padding: 6px 16px; margin-bottom: 8px; }
+    .controls { margin-top: 8px; gap: 8px 14px; }
+    #message { margin-top: 0; min-height: 0; }
+    .dialog-body { padding-bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">img<b>2</b>crx</div>
+  <button id="helpButton">도움말</button>
+</header>
+
+<main>
+  <!-- 테마를 쓸 수 없는 환경 -->
+  <section class="stage" id="unsupportedStage" hidden>
+    <h1>이 브라우저에서는 만들 수 없어요</h1>
+    <p>PC의 크롬 또는 Edge로 다시 열어 주세요.</p>
+  </section>
+
+  <!-- 1단계: 최대화 안내 -->
+  <section class="stage" id="guideStage" hidden>
+    <h1>창을 최대화해 주세요</h1>
+    <p>테마를 쓸 모니터에서 최대화하면<br>화면을 자동으로 감지하고 다음으로 넘어갑니다.</p>
+    <p class="hint" id="problem" role="status"></p>
+    <button class="link" id="skip">감지 없이 기본값으로 계속하기</button>
+  </section>
+
+  <!-- 2단계: 이미지 선택 -->
+  <section class="stage" id="pickStage" hidden>
+    <p class="status" id="chip"></p>
+    <label id="drop">
+      <strong>이미지를 골라 주세요</strong>
+      <span>끌어다 놓거나 눌러서 선택</span>
+      <input type="file" id="file" accept="image/*">
+    </label>
+    <label class="option" id="ntpOnlyLabel" hidden>
+      <input type="checkbox" id="ntpOnly"> 즐겨찾기 모음을 "새 탭에서만" 표시해요
+    </label>
+    <p id="loadError" role="alert"></p>
+  </section>
+  <p class="untested" id="untested" hidden>
+    Windows의 크롬과 Edge에서만 확인했습니다. 이 환경에서는 경계가 어긋날 수 있습니다.
+  </p>
+</main>
+
+<!-- 위치 조절 팝업 -->
+<dialog id="editor" aria-labelledby="editorTitle">
+  <div class="dialog-head">
+    <h2 id="editorTitle">위치 조절</h2>
+    <button data-close>닫기</button>
+  </div>
+
+  <div class="dialog-body" id="adjustView">
+    <div class="frame"><canvas id="preview" aria-label="테마 미리보기"></canvas></div>
+    <p class="caption">그림을 끌어서 옮기세요. 점선 위쪽은 탭과 주소창 뒤에 깔립니다.</p>
+    <div class="controls">
+      <label>확대 <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"></label>
+      <label><input type="checkbox" id="guide" checked> 탭 영역 표시</label>
+      <label><input type="checkbox" id="searchGuide" checked> 검색창 표시</label>
+      <label>이름 <input type="text" id="name" maxlength="45"></label>
+      <div class="actions">
+        <button id="another">다른 이미지</button>
+        <button class="primary" id="download">테마 내려받기</button>
+      </div>
+    </div>
+    <p id="message" role="status"></p>
+  </div>
+
+  <div class="dialog-body" id="doneView" hidden>
+    <p class="done-title">내려받았습니다</p>
+    <p class="note">아래 순서대로 하면 적용됩니다.</p>
+    <ol class="steps"></ol>
+    <p class="note">압축을 푼 폴더를 지우거나 옮기면 테마가 풀릴 수 있습니다.</p>
+    <div class="controls"><div class="actions">
+      <button id="back">다시 조절</button>
+      <button class="primary" data-close>완료</button>
+    </div></div>
+  </div>
+</dialog>
+
+<!-- 도움말 팝업 -->
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="dialog-head">
+    <h2 id="helpTitle">img2crx 사용 안내</h2>
+    <button data-close>닫기</button>
+  </div>
+  <div class="dialog-body">
+    <p>이미지 한 장으로 탭, 주소창, 북마크바, 새 탭까지 이어지는 테마를 만듭니다.
+    이미지는 이 브라우저 안에서만 처리되며 어디에도 전송되지 않습니다.</p>
+
+    <h3>만들기 전에</h3>
+    <p class="note">테마를 사용할 브라우저로 열고, 확대/축소는 100%(<kbd>Ctrl</kbd>+<kbd>0</kbd>)로,
+    북마크바는 평소 상태로 두세요. 알림줄과 사이드바, 개발자 도구는 닫아 주세요.</p>
+
+    <h3>적용 방법</h3>
+    <ol class="steps"></ol>
+    <p class="note">압축을 푼 폴더를 지우거나 옮기면 테마가 풀릴 수 있습니다.</p>
+
+    <h3>알아두기</h3>
+    <p class="note">적용 직후 새 탭 그림이 어긋나 보이면 창을 한 번 줄였다가 다시 최대화해 주세요.
+    크기나 배율이 다른 모니터, 최대화하지 않은 창에서는 경계가 어긋날 수 있습니다.</p>
+  </div>
+</dialog>
+
+<template id="installSteps">
+  <li><span>내려받은 ZIP을 <b>압축 해제</b>합니다.</span></li>
+  <li><span>주소창에 <code class="extensions-url"></code> 를 입력하고 <b>개발자 모드</b>를 켭니다.</span></li>
+  <li><span>압축을 푼 <b>폴더를 그대로</b> 그 페이지에 끌어다 놓습니다.</span></li>
+</template>
+
+<script src="theme.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const isEdge = /Edg\//.test(navigator.userAgent);
+// 크롬 테마는 PC의 크로미움 계열에서만 쓸 수 있다
+const isSupported = /Chrome\//.test(navigator.userAgent) &&
+                    !/Android|iPhone|iPad|Mobile/.test(navigator.userAgent);
+const isTested = /Windows/.test(navigator.userAgent) && !/OPR\/|Whale\//.test(navigator.userAgent);
+// 새 탭에서만 보이는 즐겨찾기 모음은 이 페이지에서 측정되지 않는다 (실측 34px)
+const BOOKMARK_BAR_HEIGHT = 34;
+const master = document.createElement("canvas");
+const view = { image: null, zoom: 1, fx: 0.5, fy: 0.5 };
+let detected = null;   // 마지막으로 성공한 감지값
+let skipped = false;   // 감지 없이 계속하기를 눌렀는지
+let layout = null;     // 편집 중인 테마에 고정해서 쓰는 값
+
+// --- 화면 감지 (값은 사용자에게 보여주지 않는다) ---
+function detect() {
+  const maximized = window.outerWidth >= screen.availWidth - 20 &&
+                    window.outerHeight >= screen.availHeight - 20;
+  const { border, top } = layoutFromWindow(
+    window.outerWidth, window.outerHeight, window.innerWidth, window.innerHeight);
+  const widthDiff = window.outerWidth - window.innerWidth;
+
+  let problem = "";
+  if (window.top !== window) problem = "다른 페이지 안에서는 감지할 수 없습니다. 이 페이지를 직접 열어 주세요.";
+  else if (!maximized) problem = "not-maximized";
+  else if (Math.abs(widthDiff) > 1 && Math.abs(widthDiff - 8) > 1)
+    problem = "확대/축소를 100%(Ctrl+0)로 맞추고 사이드바나 개발자 도구를 닫아 주세요.";
+  else if (top < 40 || top > 200) problem = "확대/축소와 열린 패널, 알림줄을 확인해 주세요.";
+
+  return { problem, layout: {
+    width: screen.width, height: screen.height,
+    workWidth: screen.availWidth, workHeight: screen.availHeight, top, border,
+  } };
+}
+
+// 감지에 성공한 적이 없으면 브라우저별 실측 기본값을 쓴다
+function currentLayout() {
+  const base = detected || {
+    width: screen.width, height: screen.height,
+    workWidth: screen.availWidth, workHeight: screen.availHeight,
+    top: isEdge ? 114 : 121, border: isEdge ? 4 : 0,
+  };
+  const hiddenBar = detected && isEdge && $("ntpOnly").checked ? BOOKMARK_BAR_HEIGHT : 0;
+  return { ...base, top: base.top + hiddenBar };
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function refresh() {
+  if (!isSupported) return;
+  const result = detect();
+  if (!result.problem) detected = result.layout;
+  const ready = Boolean(detected) || skipped;
+  $("guideStage").hidden = ready;
+  $("pickStage").hidden = !ready;
+  setText($("problem"), result.problem === "not-maximized" ? "" : result.problem);
+  // 팝업을 연 뒤 북마크바 등이 바뀌면 새 값으로 다시 그린다
+  if ($("editor").open && JSON.stringify(currentLayout()) !== JSON.stringify(layout)) {
+    layout = currentLayout();
+    draw();
+  }
+  $("chip").classList.toggle("fallback", !detected);
+  setText($("chip"), detected ? "화면 감지 완료" : "기본값으로 만들어요");
+}
+
+// --- 미리보기 ---
+function draw() {
+  if (!view.image) return;
+  const l = layout;
+  renderMaster(master, view.image, l.width, l.height, view.zoom, view.fx, view.fy);
+  const canvas = $("preview");
+  canvas.width = l.workWidth;
+  canvas.height = l.workHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(master, 0, 0);
+  // 아래 표시는 미리보기에만 그린다. 내려받는 이미지(master)에는 들어가지 않는다
+  if ($("searchGuide").checked) drawNewTabItems(context, l);
+  if ($("guide").checked) drawTabArea(context, l);
+}
+
+// 새 탭 위에 브라우저가 올리는 요소의 대략적인 위치 (스크린샷 실측)
+function drawNewTabItems(context, l) {
+  const center = l.workWidth / 2;
+  const box = (x, y, width, height, radius, fill) => {
+    context.fillStyle = fill;
+    context.beginPath();
+    context.roundRect(x, y, width, height, radius);
+    context.fill();
+    // 밝은 그림에서도 보이도록 옅은 테두리를 두른다
+    context.strokeStyle = "rgba(0, 0, 0, 0.35)";
+    context.lineWidth = 2;
+    context.stroke();
+  };
+  const label = (text, x, y, size, fill) => {
+    context.fillStyle = fill;
+    context.font = `${size}px sans-serif`;
+    context.fillText(text, x, y);
+  };
+
+  context.save();
+  context.textBaseline = "middle";
+  if (isEdge) {
+    // 검색창 높이 위치는 새 탭 영역의 높이에 따라 달라진다
+    const middle = l.top + 23 + 0.15 * ntpRect(l).height;
+    const width = Math.min(800, l.workWidth * 0.9);
+    box(center - width / 2, middle - 23, width, 46, 23, "#fff");
+    label("웹 검색", center - width / 2 + 51, middle, 16, "#767676");
+  } else {
+    const width = Math.min(744, l.workWidth * 0.9);
+    context.textAlign = "center";
+    label("Google", center, l.top + 176, 88, "#ede6e6");
+    box(center - width / 2, l.top + 262, width, 56, 28, "#f8f9fa");
+    for (const x of [center - 127, center + 127]) box(x - 120, l.top + 334, 240, 56, 14, "#f8f9fa");
+    for (const x of [center - 56, center + 56]) box(x - 24, l.top + 448, 48, 48, 24, "#746779");
+    context.textAlign = "left";
+    label("Google에 물어보기", center - width / 2 + 51, l.top + 290, 16, "#767676");
+  }
+  context.restore();
+}
+
+function drawTabArea(context, l) {
+  const bar = meanColor(master.getContext("2d").getImageData(0, 0, l.width, l.top).data);
+  const color = `rgb(${textColor(bar)})`;
+  context.fillStyle = color;
+  context.strokeStyle = color;
+  context.font = "14px sans-serif";
+  context.fillText("새 탭", 40, 24);
+  context.globalAlpha = 0.25;
+  context.fillRect(78, 44, l.workWidth - 270, 32);
+  context.globalAlpha = 0.9;
+  context.lineWidth = 2;
+  context.setLineDash([10, 8]);
+  context.beginPath();
+  context.moveTo(0, l.top);
+  context.lineTo(l.workWidth, l.top);
+  context.stroke();
+  context.globalAlpha = 1;
+}
+
+let pending = false;
+function scheduleDraw() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; draw(); });
+}
+
+function enableDrag() {
+  const canvas = $("preview");
+  let last = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    last = [e.clientX, e.clientY];
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    const r = coverRect(view.image.width, view.image.height, layout.width, layout.height, view.zoom, 0, 0);
+    const ratio = canvas.width / canvas.clientWidth;
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    // 남는 길이가 없는 방향으로는 움직이지 않는다
+    const spareX = r.width - layout.width;
+    const spareY = r.height - layout.height;
+    if (spareX > 0.5) view.fx = clamp(view.fx - (e.clientX - last[0]) * ratio / spareX);
+    if (spareY > 0.5) view.fy = clamp(view.fy - (e.clientY - last[1]) * ratio / spareY);
+    last = [e.clientX, e.clientY];
+    scheduleDraw();
+  });
+  for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, () => { last = null; });
+}
+
+// --- 파일 ---
+function showView(done) {
+  $("adjustView").hidden = done;
+  $("doneView").hidden = !done;
+  $("editor").classList.toggle("done", done);
+  setText($("editorTitle"), done ? "적용하기" : "위치 조절");
+}
+
+async function load(file) {
+  if (!file) return;
+  setText($("loadError"), "");
+  setText($("message"), "");
+  let image;
+  try {
+    image = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    // 팝업이 열려 있으면 뒤 화면의 문구는 가려진다
+    setText($($("editor").open ? "message" : "loadError"), "이 파일은 이미지로 열 수 없습니다.");
+    return;
+  }
+  Object.assign(view, { image, zoom: 1, fx: 0.5, fy: 0.5 });
+  layout = currentLayout();
+  $("zoom").value = 1;
+  $("name").value = file.name.replace(/\.[^.]*$/, "").slice(0, 45);
+  showView(false);
+  if (!$("editor").open) $("editor").showModal();
+  draw();
+}
+
+async function download() {
+  const button = $("download");
+  button.disabled = true;
+  setText($("message"), "만드는 중...");
+  try {
+    draw();
+    const name = $("name").value.trim() || "theme";
+    const zip = await buildThemeZip(master, name, layout);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([zip], { type: "application/zip" }));
+    link.download = (name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/^[ .]+|[ .]+$/g, "") || "theme") + ".zip";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    setText($("message"), "");
+    showView(true);
+  } catch (error) {
+    setText($("message"), "실패: " + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// --- 연결 ---
+for (const list of document.querySelectorAll("ol.steps")) {
+  list.append($("installSteps").content.cloneNode(true));
+}
+for (const code of document.querySelectorAll(".extensions-url")) {
+  code.textContent = isEdge ? "edge://extensions" : "chrome://extensions";
+}
+for (const button of document.querySelectorAll("[data-close]")) {
+  button.addEventListener("click", () => button.closest("dialog").close());
+}
+$("helpButton").addEventListener("click", () => $("help").showModal());
+$("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
+$("skip").addEventListener("click", () => { skipped = true; refresh(); });
+$("ntpOnlyLabel").hidden = !isEdge;
+$("unsupportedStage").hidden = isSupported;
+$("untested").hidden = !isSupported || isTested;
+
+$("file").addEventListener("change", (e) => {
+  load(e.target.files[0]);
+  e.target.value = "";   // 같은 파일을 다시 골라도 반응하도록
+});
+// 이미지 선택 단계에서는 화면 어디에 놓아도 받는다
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  $("drop").classList.add("over");
+});
+window.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget) $("drop").classList.remove("over");
+});
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("drop").classList.remove("over");
+  if (!$("pickStage").hidden && !$("help").open) load(e.dataTransfer.files[0]);
+});
+
+$("zoom").addEventListener("input", (e) => { view.zoom = Number(e.target.value); scheduleDraw(); });
+$("guide").addEventListener("change", draw);
+$("searchGuide").addEventListener("change", draw);
+$("download").addEventListener("click", download);
+$("another").addEventListener("click", () => $("file").click());
+$("back").addEventListener("click", () => showView(false));
+enableDrag();
+window.addEventListener("resize", refresh);
+setInterval(refresh, 500);
+refresh();
+</script>
+</body>
+</html>
